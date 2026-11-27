@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-11-27
+
+### Added
+
+- Show a "Token usage & cost" section at the end of the session detail with two donut charts side by side: the token share and the AI Credit share of uncached input, cache read, cache write, and output.
+- Show the cache hit rate, the net cache saving (reads priced as plain input minus the cache write premium), the total cost in AIC and USD, and the request count under the charts.
+- Filter the section by agent. Subagents with the same name are merged into one entry.
+- Read the per-token-type price breakdown (`token_details_json`) from the session store. The section is shown only for sessions that record it; if only some requests do, the section says how many are included.
+
 ## [1.3.0] - 2026-11-25
 
 ### Added
@@ -125,7 +134,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Expanded the project documentation and npm package overview.
 - Added configurable polling through `SESSION_POLL_INTERVAL_MS`.
 
-[Unreleased]: https://github.com/mirekholec/copilot-debugger/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/mirekholec/copilot-debugger/compare/v1.4.0...HEAD
+[1.4.0]: https://www.npmjs.com/package/copilot-debugger/v/1.4.0
 [1.3.0]: https://www.npmjs.com/package/copilot-debugger/v/1.3.0
 [1.2.0]: https://www.npmjs.com/package/copilot-debugger/v/1.2.0
 [1.1.0]: https://www.npmjs.com/package/copilot-debugger/v/1.1.0

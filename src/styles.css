@@ -41,6 +41,12 @@
   --ctx-instructions: #e87ba4;
   --ctx-conversation: #eda100;
 
+  /* Token usage: input, cache read, cache write, output. */
+  --usage-input: var(--ctx-tools);
+  --usage-cache-read: var(--ctx-agents);
+  --usage-cache-write: var(--ctx-system);
+  --usage-output: var(--accent);
+
   color: var(--text);
   background: var(--canvas);
   font: 14px/1.5 var(--font-sans);
@@ -1472,4 +1478,180 @@ button.ctx-legend-item:hover {
   .spin {
     animation: spin 0.8s linear infinite !important;
   }
+}
+
+/* ─── Token Usage & Cost ─────────────────────────────────────────────────── */
+
+.usage-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.usage-header-meta {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-body {
+  margin-top: 14px;
+}
+
+.usage-agents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-bottom: 14px;
+}
+
+.usage-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: 0.72rem;
+  transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+}
+
+.usage-agent:hover {
+  background: var(--subtle);
+  color: var(--text);
+}
+
+.usage-agent[aria-pressed="true"] {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.usage-agent-count {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+}
+
+.usage-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px 32px;
+}
+
+.usage-chart {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+
+.usage-donut {
+  flex-shrink: 0;
+  width: 148px;
+  height: 148px;
+}
+
+.usage-donut circle {
+  fill: none;
+  stroke-width: 16;
+}
+
+.usage-donut .usage-donut-track {
+  stroke: var(--subtle);
+}
+
+.usage-donut-value {
+  fill: var(--text);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.usage-donut-label {
+  fill: var(--muted);
+  font-size: 6px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.usage-legend {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usage-legend li {
+  display: grid;
+  grid-template-columns: auto 1fr minmax(4.6rem, auto) 3.4rem;
+  gap: 10px;
+  align-items: center;
+  color: var(--secondary);
+  font-size: 0.76rem;
+}
+
+.usage-legend-val,
+.usage-legend-share {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.usage-legend-share {
+  color: var(--muted);
+}
+
+.usage-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+  margin: 18px 0 0;
+}
+
+.usage-stats > div {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--subtle);
+}
+
+.usage-stats dt {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.usage-stats dd {
+  margin: 2px 0 0;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-stats small {
+  display: block;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+
+.usage-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.74rem;
 }

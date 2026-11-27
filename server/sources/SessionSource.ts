@@ -270,6 +270,33 @@ export interface SessionOverview {
   currentContextDetails?: CurrentContextDetail[];
   subagentContexts?: SubagentContext[];
   lastCompaction?: ContextCompaction;
+  usageBreakdown?: UsageBreakdown;
+}
+
+export interface UsageTotals {
+  /** Prompt tokens that were neither read from nor written to the cache. */
+  input: { tokens: number; aiCredits: number };
+  cacheRead: { tokens: number; aiCredits: number };
+  cacheWrite: { tokens: number; aiCredits: number };
+  output: { tokens: number; aiCredits: number };
+  requestCount: number;
+  /** What the cache saved (reads priced as plain input) minus the write premium over plain input. */
+  cacheNetSavingAiCredits: number;
+}
+
+export interface UsageAgentBreakdown {
+  /** Subagents with the same name are merged; `isMain` marks the top-level agent. */
+  name: string;
+  isMain: boolean;
+  instanceCount: number;
+  totals: UsageTotals;
+}
+
+/** Token and price split built from `token_details_json`; only requests that carry it are counted. */
+export interface UsageBreakdown {
+  totals: UsageTotals;
+  agents: UsageAgentBreakdown[];
+  totalRequestCount: number;
 }
 
 export interface SessionSource {

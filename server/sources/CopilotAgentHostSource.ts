@@ -7,6 +7,7 @@ import { parse as parseYaml } from 'yaml';
 import { AgentHostCustomizationsReader } from './AgentHostCustomizationsReader.js';
 import { AgentHostEventReader, createUsageContextSnapshot, isSlashCommand, type AgentHostEventDetails, type AgentHostEventHeader } from './AgentHostEventReader.js';
 import { AgentHostProcessLogReader } from './AgentHostProcessLogReader.js';
+import { buildUsageBreakdown } from './UsageBreakdown.js';
 import { AgentHostStoreReader, type AgentHostStoredTurn, type AgentHostStoreSession, type AgentHostStoreSnapshot, type AgentHostUsageRow } from './AgentHostStoreReader.js';
 import type { AgentInfo, AgentTurnInfo, NormalizedSession, SessionSource, SessionSourceSnapshot, TurnInfo, SessionOverview } from './SessionSource.js';
 
@@ -262,6 +263,10 @@ export class CopilotAgentHostSource implements SessionSource {
             ? { name: matchingInstruction.name, path: matchingInstruction.path, sizeChars: block.sizeChars }
             : { name: block.name, path: block.path, sizeChars: block.sizeChars };
         });
+        details.overview.usageBreakdown = buildUsageBreakdown(
+          usage,
+          new Map((details.overview.subagentContexts ?? []).flatMap((agent) => agent.agentName ? [[agent.agentId, agent.agentName] as const] : []))
+        );
         details.overview.mcpServers = mcpServers;
         details.overview.mcpServersAvailability = mcpServers.length ? 'initialized' : 'unavailable';
         if (details.overview.contextContent) {

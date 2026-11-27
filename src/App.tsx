@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronRight, Clock3, Coins, Filter, Globe, RefreshCw, Search } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { ContextCompaction, CurrentContextDetail, CurrentContextEntry, SubagentContext } from '../server/sources/SessionSource';
+import type { ContextCompaction, CurrentContextDetail, CurrentContextEntry, SubagentContext, UsageBreakdown, UsageTotals } from '../server/sources/SessionSource';
 import { ContextContent } from './ContextContent';
 
 interface NormalizedSession {
@@ -199,6 +199,7 @@ interface SessionOverview {
   currentContextDetails?: CurrentContextDetail[];
   subagentContexts?: SubagentContext[];
   lastCompaction?: ContextCompaction;
+  usageBreakdown?: UsageBreakdown;
 }
 
 const SESSION_ROUTE_PREFIX = '/sessions/';
@@ -503,6 +504,7 @@ export default function App() {
             </>
           ) : null}
           {overview && <CurrentContextPanel overview={overview} />}
+          {overview?.usageBreakdown && <UsageBreakdownPanel breakdown={overview.usageBreakdown} />}
         </section>
         <Footer />
       </main>
@@ -910,6 +912,166 @@ function CurrentContextPanel({ overview }: { overview: SessionOverview }) {
           scaleChars={scaleChars}
         />
       ))}
+    </div>
+  );
+}
+
+interface DonutSlice {
+  key: string;
+  label: string;
+  value: number;
+  color: string;
+}
+
+function Donut({ slices, centerValue, centerLabel }: { slices: DonutSlice[]; centerValue: string; centerLabel: string }) {
+  const radius = 40;
+  const circumference = 2 * Math.PI * radius;
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+  const visible = slices.filter((slice) => slice.value > 0);
+  const gap = visible.length > 1 ? 1.5 : 0;
+  let offset = 0;
+  return (
+    <svg className="usage-donut" viewBox="0 0 100 100" role="img" aria-label={`${centerLabel}: ${centerValue}`}>
+      <circle className="usage-donut-track" cx="50" cy="50" r={radius} />
+      {total > 0 && visible.map((slice) => {
+        const length = (slice.value / total) * circumference;
+        const circle = (
+          <circle
+            key={slice.key}
+            cx="50"
+            cy="50"
+            r={radius}
+            stroke={slice.color}
+            strokeDasharray={`${Math.max(length - gap, 0.4)} ${circumference}`}
+            strokeDashoffset={-offset}
+            transform="rotate(-90 50 50)"
+          />
+        );
+        offset += length;
+        return circle;
+      })}
+      <text className="usage-donut-value" x="50" y="49" textAnchor="middle">{centerValue}</text>
+      <text className="usage-donut-label" x="50" y="60" textAnchor="middle">{centerLabel}</text>
+    </svg>
+  );
+}
+
+function sumUsageAic({ input, cacheRead, cacheWrite, output }: UsageTotals) {
+  return input.aiCredits + cacheRead.aiCredits + cacheWrite.aiCredits + output.aiCredits;
+}
+
+function formatPercent(value: number, total: number) {
+  return total > 0 ? `${(value / total * 100).toFixed(value / total < 0.1 ? 1 : 0)} %` : '—';
+}
+
+function formatCompact(value: number) {
+  return new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+}
+
+function formatUsdPrecise(aic: number) {
+  const usd = aic / 100;
+  if (usd > 0 && usd < 0.01) return '< $0.01';
+  return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(usd);
+}
+
+function UsageBreakdownPanel({ breakdown }: { breakdown: UsageBreakdown }) {
+  const [agentKey, setAgentKey] = useState('all');
+  const showAgents = breakdown.agents.length > 1;
+  const selected = showAgents ? breakdown.agents.find((agent) => `${agent.isMain}:${agent.name}` === agentKey) : undefined;
+  const totals: UsageTotals = selected?.totals ?? breakdown.totals;
+
+  const parts = [
+    { key: 'input', label: 'Input (uncached)', color: 'var(--usage-input)', ...totals.input },
+    { key: 'cacheRead', label: 'Cache read', color: 'var(--usage-cache-read)', ...totals.cacheRead },
+    { key: 'cacheWrite', label: 'Cache write', color: 'var(--usage-cache-write)', ...totals.cacheWrite },
+    { key: 'output', label: 'Output', color: 'var(--usage-output)', ...totals.output }
+  ];
+  const totalTokens = parts.reduce((sum, part) => sum + part.tokens, 0);
+  const totalAic = sumUsageAic(totals);
+  const promptTokens = totals.input.tokens + totals.cacheRead.tokens + totals.cacheWrite.tokens;
+  const hitRate = promptTokens > 0 ? totals.cacheRead.tokens / promptTokens : undefined;
+  const costWithoutCache = totalAic + totals.cacheNetSavingAiCredits;
+  const partial = breakdown.totalRequestCount > breakdown.totals.requestCount;
+
+  return (
+    <div className="session-overview session-overview--current usage-panel">
+      <div className="usage-header">
+        <span className="ctx-window-label">Token usage &amp; cost</span>
+        <span className="usage-header-meta">
+          {formatAic(sumUsageAic(breakdown.totals))} AIC
+          {' · '}{formatCompact(breakdown.totals.requestCount)} requests
+          {partial && ` of ${formatCompact(breakdown.totalRequestCount)}`}
+        </span>
+      </div>
+      <div className="usage-body">
+        {showAgents && (
+          <div className="usage-agents" role="group" aria-label="Agent">
+            <button type="button" className="usage-agent" aria-pressed={!selected} onClick={() => setAgentKey('all')}>All agents</button>
+            {breakdown.agents.map((agent) => {
+              const key = `${agent.isMain}:${agent.name}`;
+              return (
+                <button key={key} type="button" className="usage-agent" aria-pressed={selected === agent} onClick={() => setAgentKey(key)}>
+                  {agent.name}
+                  {agent.instanceCount > 1 && <span className="usage-agent-count">×{agent.instanceCount}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <div className="usage-charts">
+          <section className="usage-chart" aria-label="Token share">
+            <Donut slices={parts.map((part) => ({ ...part, value: part.tokens }))} centerValue={formatCompact(totalTokens)} centerLabel="tokens" />
+            <ul className="usage-legend">
+              {parts.map((part) => (
+                <li key={part.key}>
+                  <span className="ctx-legend-dot" style={{ '--ctx-section-color': part.color } as React.CSSProperties} />
+                  <span className="usage-legend-label">{part.label}</span>
+                  <span className="usage-legend-val" title={`${formatNumber(part.tokens)} tokens`}>{formatCompact(part.tokens)}</span>
+                  <span className="usage-legend-share">{formatPercent(part.tokens, totalTokens)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="usage-chart" aria-label="Cost share">
+            <Donut slices={parts.map((part) => ({ ...part, value: part.aiCredits }))} centerValue={formatAic(totalAic)} centerLabel="AIC" />
+            <ul className="usage-legend">
+              {parts.map((part) => (
+                <li key={part.key}>
+                  <span className="ctx-legend-dot" style={{ '--ctx-section-color': part.color } as React.CSSProperties} />
+                  <span className="usage-legend-label">{part.label}</span>
+                  <span className="usage-legend-val" title={formatUsdPrecise(part.aiCredits)}>{formatAic(part.aiCredits)} AIC</span>
+                  <span className="usage-legend-share">{formatPercent(part.aiCredits, totalAic)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+        <dl className="usage-stats">
+          <div title="Cache read tokens as a share of all prompt tokens (uncached + cache read + cache write)">
+            <dt>Cache hit rate</dt>
+            <dd>{hitRate === undefined ? '—' : `${(hitRate * 100).toFixed(1)} %`}</dd>
+          </div>
+          <div title="What reading from the cache saved compared to paying plain input price, minus the extra price of cache writes">
+            <dt>Net cache saving</dt>
+            <dd>
+              {formatAic(totals.cacheNetSavingAiCredits)} AIC
+              <small>
+                {formatUsdPrecise(totals.cacheNetSavingAiCredits)}
+                {costWithoutCache > 0 && ` · ${(totals.cacheNetSavingAiCredits / costWithoutCache * 100).toFixed(0)} % of cost without cache`}
+              </small>
+            </dd>
+          </div>
+          <div>
+            <dt>Total cost</dt>
+            <dd>{formatAic(totalAic)} AIC<small>{formatUsdPrecise(totalAic)}</small></dd>
+          </div>
+          <div>
+            <dt>Requests</dt>
+            <dd>{formatNumber(totals.requestCount)}</dd>
+          </div>
+        </dl>
+        {partial && <p className="usage-note">Only requests with a recorded price breakdown are included ({breakdown.totals.requestCount} of {breakdown.totalRequestCount}).</p>}
+      </div>
     </div>
   );
 }

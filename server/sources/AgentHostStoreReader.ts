@@ -17,7 +17,16 @@ export interface AgentHostUsageRow {
   cacheWriteTokens: number;
   reasoningTokens: number;
   nanoAiu: number;
+  /** Per-token-type price breakdown; present only for newer sessions. */
+  tokenDetails?: UsageTokenDetail[];
   timestamp?: string;
+}
+
+export interface UsageTokenDetail {
+  tokenType: string;
+  tokenCount: number;
+  costPerBatch: number;
+  batchSize: number;
 }
 
 export interface AgentHostStoredTurn {
@@ -84,6 +93,7 @@ interface SqliteUsageRow {
   reasoning_tokens: number | null;
   total_nano_aiu: number | null;
   initiator: string | null;
+  token_details_json: string | null;
   created_at: string | null;
 }
 
@@ -185,7 +195,7 @@ export class AgentHostStoreReader {
         const available = this.columnNames(database, 'assistant_usage_events');
         const columns = [
           'session_id', 'turn_index', 'agent_id', 'parent_tool_call_id', 'model', 'reasoning_effort', 'input_tokens', 'output_tokens',
-          'cache_read_tokens', 'cache_write_tokens', 'reasoning_tokens', 'total_nano_aiu', 'initiator', 'created_at'
+          'cache_read_tokens', 'cache_write_tokens', 'reasoning_tokens', 'total_nano_aiu', 'initiator', 'token_details_json', 'created_at'
         ];
         const select = columns.map((column) => available.has(column) ? column : `NULL AS ${column}`).join(', ');
         const orderColumn = available.has('id') ? 'id' : available.has('created_at') ? 'created_at' : 'session_id';
@@ -205,6 +215,7 @@ export class AgentHostStoreReader {
             cacheWriteTokens: row.cache_write_tokens ?? 0,
             reasoningTokens: row.reasoning_tokens ?? 0,
             nanoAiu: row.total_nano_aiu ?? 0,
+            tokenDetails: parseTokenDetails(row.token_details_json),
             timestamp: toIso(row.created_at)
           };
           const usageRows = usageBySession.get(row.session_id) ?? [];
@@ -306,6 +317,25 @@ function aggregateUsage(rows: AgentHostUsageRow[]): SessionCostInfo {
       }))
       .sort((left, right) => (right.aiCredits ?? 0) - (left.aiCredits ?? 0) || left.model.localeCompare(right.model))
   };
+}
+
+function parseTokenDetails(value: string | null | undefined): UsageTokenDetail[] | undefined {
+  if (!value) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return undefined;
+    const details = parsed.flatMap((item): UsageTokenDetail[] => {
+      if (typeof item !== 'object' || item === null) return [];
+      const { tokenType, tokenCount, costPerBatch, batchSize } = item as Record<string, unknown>;
+      return typeof tokenType === 'string' && typeof tokenCount === 'number' && typeof costPerBatch === 'number'
+        && typeof batchSize === 'number' && batchSize > 0
+        ? [{ tokenType, tokenCount, costPerBatch, batchSize }]
+        : [];
+    });
+    return details.length ? details : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function optionalString(value: string | null | undefined): string | undefined {
